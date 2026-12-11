@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Каталог компаний 2ГИС, персональные демо и предложения для Telegram.">
+  <title>Каталог компаний · 2ГИС</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К каталогу</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark"><img src="/icons/layers-2.svg" width="19" height="19" alt=""></span>
+        Каталог <span class="brand-source">2ГИС</span>
+      </a>
+      <button class="top-settings" type="button" data-open="settings"><img src="/icons/settings-2.svg" width="18" height="18" alt=""> Настройки</button>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <section class="intro" aria-labelledby="main-title">
+      <div>
+        <h1 id="main-title">Каталог компаний</h1>
+        <p>Найди компании, которым можно предложить сайт с онлайн-записью.</p>
+      </div>
+      <button class="button secondary" type="button" data-open="import"><img src="/icons/upload.svg" width="17" height="17" alt=""> Импорт CSV / XLSX</button>
+    </section>
+
+    <section class="search-panel" aria-label="Поиск в 2ГИС">
+      <div class="search-heading">
+        <h2><img src="/icons/scan-search.svg" width="20" height="20" alt=""> Поиск в 2ГИС</h2>
+        <button id="connection" type="button" class="connection" data-open="settings" hidden></button>
+      </div>
+      <form class="search-form" id="provider-search">
+        <label>Город<input name="city" value="Казань" placeholder="Например, Казань" required maxlength="100"></label>
+        <label>Категория<input name="category" value="Автосервисы" placeholder="Например, автосервисы" required maxlength="100"></label>
+        <label>Объём<select name="depth"><option value="50">До 50</option><option value="100" selected>До 100</option><option value="250">До 250</option><option value="all">Вся выдача 2ГИС</option></select></label>
+        <button class="button primary" type="submit"><img src="/icons/search.svg" width="17" height="17" alt=""> Найти</button>
+        <button class="button secondary" type="button" id="stop-search" hidden>Остановить</button>
+      </form>
+      <p class="form-status" id="search-status" role="status" hidden></p>
+    </section>
+
+    <section class="results" aria-labelledby="results-title">
+      <div class="results-heading">
+        <div class="results-label">
+          <h2 id="results-title">Результаты</h2>
+          <span id="dataset-label" class="dataset-label" hidden>Учебные карточки</span>
+        </div>
+        <button id="switch-dataset" type="button" class="text-button" hidden></button>
+      </div>
+      <div class="toolbar">
+        <div class="tier-filters" aria-label="Группа компаний" id="tiers">
+          <button type="button" aria-pressed="true" data-tier="all">Все <span>0</span></button>
+          <button type="button" aria-pressed="false" data-tier="no-site">Без сайта <span>0</span></button>
+          <button type="button" aria-pressed="false" data-tier="tier1">Tier 1 <span>0</span></button>
+          <button type="button" aria-pressed="false" data-tier="tier2">Tier 2 <span>0</span></button>
+          <button type="button" aria-pressed="false" data-tier="tier3">Tier 3 <span>0</span></button>
+          <button type="button" aria-pressed="false" data-tier="unknown" hidden>Уточнить сайт <span>0</span></button>
+        </div>
+        <div class="list-controls">
+          <label class="icon-field"><img src="/icons/search.svg" width="16" height="16" alt=""><input type="search" id="list-search" aria-label="Поиск по карточкам" placeholder="Поиск по карточкам"></label>
+          <label class="sort-field"><span class="sr-only">Сортировка</span><select id="sort"><option value="priority">По приоритету</option><option value="rating">По рейтингу</option><option value="reviews">По числу отзывов</option></select></label>
+        </div>
+      </div>
+      <div id="active-scope" class="active-scope" hidden></div>
+      <div id="catalog-status" class="catalog-status" role="status">Загружаем карточки…</div>
+      <div id="company-grid" class="grid"></div>
+      <div class="more" id="pagination" hidden>
+        <button type="button" id="load-more" class="button secondary">Показать ещё</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form class="dialog-body" id="settings-form">
+      <div class="dialog-heading"><h2 id="settings-title">Настройки</h2><button class="icon-button" type="button" data-close aria-label="Закрыть"><img src="/icons/x.svg" alt="" width="22" height="22"></button></div>
+      <label>Портфолио<input name="portfolioUrl" type="url" placeholder="https://…" maxlength="2048"></label>
+      <label>Ключ API 2ГИС<input name="dgisKey" type="password" placeholder="Введите ключ" autocomplete="off"></label>
+      <p class="hint" id="key-hint"></p>
+      <label>Адрес твоего лендинга<input name="templateUrl" type="url" placeholder="https://…" maxlength="2048"></label>
+      <p class="hint">Добавишь, когда лендинг будет готов. До подключения откроется предпросмотр с данными компании.</p>
+      <div class="connection-code" id="connection-code" hidden>
+        <label>Скрипт для лендинга<textarea id="embed-code" readonly rows="2"></textarea></label>
+        <button type="button" class="text-button" id="copy-integration">Скопировать скрипт</button>
+      </div>
+      <p class="hint" id="deployment-hint"></p>
+      <p class="form-status" role="status" hidden></p>
+      <div class="actions"><button type="button" class="button secondary" data-close>Закрыть</button><button type="submit" class="button primary">Сохранить настройки</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form class="dialog-body" id="import-form">
+      <div class="dialog-heading"><h2 id="import-title">Импорт из 2ГИС</h2><button class="icon-button" type="button" data-close aria-label="Закрыть"><img src="/icons/x.svg" alt="" width="22" height="22"></button></div>
+      <label class="file-label">Выгрузка CSV или XLSX<input name="file" type="file" accept=".csv,.xlsx" required></label>
+      <p class="hint">Нужна колонка «Название». Телефон, сайт, рейтинг, число отзывов, соцсети и услуги добавятся из одноимённых колонок.</p>
+      <div class="field-pair"><label>Город по умолчанию<input name="city" maxlength="100"></label><label>Категория по умолчанию<input name="category" maxlength="100"></label></div>
+      <p class="form-status" role="status" hidden></p>
+      <div class="actions"><button type="button" class="button secondary" data-close>Закрыть</button><button type="submit" class="button primary">Импортировать</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="company-dialog" class="company-dialog" aria-labelledby="company-dialog-title">
+    <div class="dialog-body" id="company-panel">
+      <div class="dialog-heading"><h2 id="company-dialog-title">Компания</h2><button class="icon-button" type="button" data-close aria-label="Закрыть"><img src="/icons/x.svg" alt="" width="22" height="22"></button></div>
+      <div id="company-content"></div>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

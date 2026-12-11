@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Предпросмотр сайта</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/preview.js"></script>
+</head>
+<body>
+  <main class="preview">
+    <header>
+      <span class="tag">Демонстрационная версия</span>
+      <h1 id="demo-name">Предпросмотр</h1>
+      <p id="demo-location" class="hint" hidden></p>
+      <p id="demo-description" hidden></p>
+    </header>
+    <section id="services" aria-labelledby="services-title" hidden>
+      <h2 id="services-title">Услуги</h2>
+      <ul></ul>
+    </section>
+    <section id="booking" aria-labelledby="booking-title" hidden>
+      <h2 id="booking-title">Онлайн-запись</h2>
+      <p class="hint">Тестовая форма. Введённые данные останутся в предпросмотре.</p>
+      <form class="booking">
+        <label id="service-field" hidden>Услуга<select name="service"></select></label>
+        <div class="field-pair">
+          <label>Желаемая дата<input name="date" type="date" required></label>
+          <label>Желаемое время<input name="time" type="time" required></label>
+        </div>
+        <div><button class="button primary" type="submit">Попробовать запись</button></div>
+        <p id="booking-result" class="confirmation" role="status" hidden></p>
+      </form>
+    </section>
+    <p id="preview-error" role="status" hidden></p>
+  </main>
+</body>
+</html>

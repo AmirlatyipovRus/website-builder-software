@@ -1,0 +1,22 @@
+{
+  "name": "website-builder-software",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test",
+    "start": "node --env-file-if-exists=.env server.js"
+  },
+  "author": "Латыйпов Амир",
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "csv-parse": "^7.0.3",
+    "express": "^5.3.0",
+    "lucide-static": "^1.90.0",
+    "read-excel-file": "^9.3.26"
+  },
+  "private": true
+}
