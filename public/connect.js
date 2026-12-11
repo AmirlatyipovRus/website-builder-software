@@ -2,7 +2,7 @@
   const script = document.currentScript;
   const token = new URLSearchParams(location.search).get('demo');
   if (!token || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(token)) return;
-  const origin = new URL(script.src).origin;
+  const apiBase = new URL('./', script.src);
 
   function render(demo) {
     const fields = ['name', 'address', 'city', 'description', 'phone', 'category', 'services'];
@@ -34,7 +34,7 @@
     document.querySelectorAll('[data-demo-state="error"]').forEach((el) => { el.hidden = false; });
   }
 
-  fetch(new URL('/demo/' + token + '/data', origin), { credentials: 'omit' })
+  fetch(new URL('demo/' + token + '/data', apiBase), { credentials: 'omit' })
     .then((response) => {
       if (!response.ok) throw new Error('Демо недоступно.');
       return response.json();

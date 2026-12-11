@@ -3,7 +3,7 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const f = new Intl.NumberFormat('ru');
 const rating = new Intl.NumberFormat('ru', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const icon = (name, size = 17) => `<img src="/icons/${name}.svg" width="${size}" height="${size}" alt="">`;
+const icon = (name, size = 17) => `<img src="./icons/${name}.svg" width="${size}" height="${size}" alt="">`;
 const tierLabels = { 'no-site': 'Без сайта', tier1: 'Tier 1 · редизайн', tier2: 'Tier 2 · есть сайт', tier3: 'Tier 3 · нет контактов', unknown: 'Сайт уточняется' };
 const grid = $('#company-grid');
 const state = { settings: {}, dataset: '', tier: 'all', page: 1, q: '', sort: 'priority', scope: {}, generation: 0 };
@@ -16,7 +16,7 @@ let stopRequested = false;
 let nextPageLoading = false;
 
 async function api(path, options = {}) {
-  const response = await fetch('/api' + path, options);
+  const response = await fetch('./api' + path, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Запрос не выполнен. Обнови страницу и попробуй ещё раз.');
   return data;
@@ -310,15 +310,16 @@ providerForm.addEventListener('submit', async (event) => {
   stop.disabled = false;
   searchRunning = true;
   stopRequested = false;
-  let found = 0, added = 0, updated = 0, contactsAvailable = true, scopeType;
+  let found = 0, added = 0, updated = 0, contactsAvailable = true, scopeType, limited;
   status(result, 'Запрашиваем первую страницу 2ГИС…');
   try {
-    for (let page = 1; !stopRequested && (page - 1) * 50 < depth; page++) {
+    for (let page = 1; !stopRequested && found < depth; page++) {
       const response = await api('/search', request('POST', { city, category, page }));
       found += response.found;
       added += response.added;
       updated += response.updated;
       scopeType = response.scope;
+      limited = response.limited;
       contactsAvailable &&= response.contactsAvailable;
       if (page === 1) {
         state.dataset = 'real';
@@ -332,7 +333,8 @@ providerForm.addEventListener('submit', async (event) => {
     const summary = found ? `Добавлено: ${added}. Обновлено: ${updated}.` : 'По этому запросу 2ГИС ничего не нашёл.';
     status(result, [
       stopRequested ? 'Поиск остановлен.' : '', summary,
-      contactsAvailable ? '' : 'Для части карточек контакты недоступны. Проверь разрешения ключа.',
+      contactsAvailable ? '' : 'Ключ 2ГИС не вернул контакты для части карточек.',
+      limited ? 'Достигнут предел страниц для этого ключа.' : '',
       scopeType === 'query' && found ? 'Поиск по тексту категории.' : '',
     ].filter(Boolean).join(' '));
   } catch (error) {
@@ -365,6 +367,11 @@ function proposal(company, demo, url) {
 Если вам подходит такой вариант, пришлю стоимость и сроки запуска.`;
 }
 
+function demoLink(demo) {
+  const base = demo.public ? state.settings.publicBase + '/' : window.location.href;
+  return new URL('demo/' + demo.token, base).href;
+}
+
 function renderCompany(entry) {
   if (currentCompany !== entry || !companyDialog.open) return;
   const { company, demo } = entry;
@@ -384,7 +391,7 @@ function renderCompany(entry) {
     <option value="redesign" ${company.siteVerdict === 'redesign' ? 'selected' : ''}>Предложить редизайн · Tier 1</option>
     <option value="ok" ${company.siteVerdict === 'ok' ? 'selected' : ''}>Сайт выглядит нормально · Tier 2</option>
     </select></label>` : '';
-  const url = demo ? new URL('/demo/' + demo.token, demo.public ? state.settings.publicBase : window.location.origin).href : '';
+  const url = demo ? demoLink(demo) : '';
   const offer = demo ? `<section class="section-stack" aria-labelledby="message-title">
       <h3 id="message-title">Предложение для Telegram</h3>
       <label><span class="sr-only">Текст предложения</span><textarea rows="9" id="offer-text">${escape(proposal(company, demo, url))}</textarea></label>
@@ -452,7 +459,7 @@ companyDialog.addEventListener('change', async (event) => {
     const data = await api('/companies/' + entry.company.id, request('PATCH', { verdict: event.target.value }));
     entry.company = data.company;
     status(result, 'Оценка сайта сохранена.');
-    if (entry.demo) $('#offer-text').value = proposal(entry.company, entry.demo, new URL('/demo/' + entry.demo.token, entry.demo.public ? state.settings.publicBase : window.location.origin).href);
+    if (entry.demo) $('#offer-text').value = proposal(entry.company, entry.demo, demoLink(entry.demo));
     reload();
   } catch (error) {
     status(result, error.message, true);

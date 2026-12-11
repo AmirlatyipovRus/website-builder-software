@@ -16,22 +16,25 @@ const verdicts = new Set(['pending', 'redesign', 'ok']);
 const tiers = new Set(['all', 'no-site', 'tier1', 'tier2', 'tier3', 'unknown']);
 const digest = (text) => createHash('sha256').update(text).digest();
 
-function httpsOrigin(value) {
+function httpsBase(value) {
   if (!value) return '';
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
-    throw new Error('PUBLIC_BASE_URL должен быть HTTPS-адресом приложения без пути.');
+  const path = url.pathname.replace(/\/$/, '');
+  const validPath = !path || /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+$/.test(path);
+  if (url.protocol !== 'https:' || !validPath || url.search || url.hash || url.username || url.password) {
+    throw new Error('PUBLIC_BASE_URL должен быть HTTPS-адресом приложения с необязательным префиксом пути.');
   }
-  return url.origin;
+  return url.origin + path;
 }
 
 export function createApp({
   store = openStore(), password = process.env.ADMIN_PASSWORD || '',
-  publicBase = httpsOrigin(process.env.PUBLIC_BASE_URL), request = fetch,
+  publicBase = httpsBase(process.env.PUBLIC_BASE_URL), request = fetch,
   examples = process.env.SEED_EXAMPLES !== '0', port = process.env.PORT || 3040,
 } = {}) {
   const app = express();
   const localBase = 'http://127.0.0.1:' + port;
+  const publicOrigin = publicBase ? new URL(publicBase).origin : '';
   let currentProvider, currentKey;
   if (examples) seedSamples(store);
   app.disable('x-powered-by');
@@ -51,7 +54,7 @@ export function createApp({
   function settings() {
     const saved = store.settings();
     return {
-      portfolioUrl: saved.portfolioUrl || '', templateUrl: saved.templateUrl || '',
+      portfolioUrl: saved.portfolioUrl ?? webUrl(process.env.PORTFOLIO_URL), templateUrl: saved.templateUrl || '',
       keyConfigured: Boolean(process.env.DGIS_API_KEY || saved.dgisKey),
       publicBase, localBase,
     };
@@ -123,7 +126,7 @@ export function createApp({
       return res.status(403).json({ error: 'Открой кабинет перед сохранением данных.' });
     }
     if (!['GET', 'HEAD'].includes(req.method) && req.get('origin')) {
-      const trusted = new Set([publicBase, localBase, 'http://localhost:' + port]);
+      const trusted = new Set([publicOrigin, localBase, 'http://localhost:' + port]);
       if (!trusted.has(req.get('origin'))) return res.status(403).json({ error: 'Используй адрес кабинета из настроек сервера.' });
     }
     next();
@@ -257,7 +260,7 @@ export function createApp({
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const host = process.env.HOST || '127.0.0.1';
   const port = Number(process.env.PORT || 3040);
-  const publicBase = httpsOrigin(process.env.PUBLIC_BASE_URL);
+  const publicBase = httpsBase(process.env.PUBLIC_BASE_URL);
   if ((!guarded.includes(host) || publicBase) && !process.env.ADMIN_PASSWORD) {
     throw new Error('Задай ADMIN_PASSWORD для внешнего доступа.');
   }
