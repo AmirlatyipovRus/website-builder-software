@@ -1,5 +1,6 @@
 import express from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { openStore } from './lib/db.js';
@@ -257,7 +258,8 @@ export function createApp({
   return app;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+const entry = process.argv[1];
+if (entry && existsSync(entry) && realpathSync(entry) === fileURLToPath(import.meta.url)) {
   const host = process.env.HOST || '127.0.0.1';
   const port = Number(process.env.PORT || 3040);
   const publicBase = httpsBase(process.env.PUBLIC_BASE_URL);
