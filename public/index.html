@@ -55,15 +55,15 @@
       <div class="toolbar">
         <div class="tier-filters" aria-label="Группа компаний" id="tiers">
           <button type="button" aria-pressed="true" data-tier="all">Все <span>0</span></button>
+          <button type="button" aria-pressed="false" data-tier="unknown">На проверку <span>0</span></button>
           <button type="button" aria-pressed="false" data-tier="no-site">Без сайта <span>0</span></button>
           <button type="button" aria-pressed="false" data-tier="tier1">Tier 1 <span>0</span></button>
           <button type="button" aria-pressed="false" data-tier="tier2">Tier 2 <span>0</span></button>
           <button type="button" aria-pressed="false" data-tier="tier3">Tier 3 <span>0</span></button>
-          <button type="button" aria-pressed="false" data-tier="unknown" hidden>Уточнить сайт <span>0</span></button>
         </div>
         <div class="list-controls">
           <label class="icon-field"><img src="./icons/search.svg" width="16" height="16" alt=""><input type="search" id="list-search" aria-label="Поиск по карточкам" placeholder="Поиск по карточкам"></label>
-          <label class="sort-field"><span class="sr-only">Сортировка</span><select id="sort"><option value="priority">По приоритету</option><option value="rating">По рейтингу</option><option value="reviews">По числу отзывов</option></select></label>
+          <label class="sort-field"><span class="sr-only">Сортировка</span><select id="sort"><option value="priority">По приоритету</option><option value="reputation">Рейтинг и отзывы</option><option value="rating">По рейтингу</option><option value="reviews">По числу отзывов</option></select></label>
         </div>
       </div>
       <div id="active-scope" class="active-scope" hidden></div>

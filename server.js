@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { openStore } from './lib/db.js';
 import { createDgis, DgisError } from './lib/dgis.js';
-import { clean, list, normalized, webUrl } from './lib/companies.js';
+import { clean, companyCheck, list, normalized, reviewScore, webUrl } from './lib/companies.js';
 import { readImport } from './lib/import.js';
 import { seedSamples } from './lib/samples.js';
 
@@ -170,6 +170,7 @@ export function createApp({
     counts.all = filtered.length;
     const result = filtered.filter((entry) => !tiers.has(tier) || tier === 'all' || entry.tier === tier);
     result.sort((a, b) => {
+      if (sort === 'reputation') return reviewScore(b) - reviewScore(a) || (b.reviews ?? -1) - (a.reviews ?? -1) || a.id - b.id;
       if (sort === 'rating') return (b.rating ?? -1) - (a.rating ?? -1) || (b.reviews ?? -1) - (a.reviews ?? -1) || a.id - b.id;
       if (sort === 'reviews') return (b.reviews ?? -1) - (a.reviews ?? -1) || (b.rating ?? -1) - (a.rating ?? -1) || a.id - b.id;
       return (b.priority ?? -1) - (a.priority ?? -1) || (b.reviews ?? -1) - (a.reviews ?? -1) || a.id - b.id;
@@ -210,6 +211,16 @@ export function createApp({
   });
 
   app.get('/api/companies/:id', (req, res) => res.json({ company: req.company, demo: store.demo(req.company.id) }));
+  app.put('/api/companies/:id/check', (req, res) => {
+    const { body } = req;
+    let check;
+    try {
+      check = companyCheck(body ?? {});
+    } catch (error) {
+      return res.status(422).json({ error: error.message });
+    }
+    res.json(store.saveCheck(req.company.id, check, body.createDemo === true));
+  });
   app.patch('/api/companies/:id', (req, res) => {
     const verdict = req.body?.verdict;
     if (!verdicts.has(verdict) || !req.company.websites.length) {

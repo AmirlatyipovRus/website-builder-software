@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApp } from '../server.js';
+import { companyData } from '../lib/companies.js';
 import { openStore } from '../lib/db.js';
 
 async function serverFor(t, options = {}) {
@@ -120,4 +121,52 @@ test('публикация и отзыв ссылки, внешний шабло
   assert.deepEqual((await feed.json()).services, ['Мойка']);
   await server.json(path, 'DELETE');
   assert.equal((await server.call('/demo/' + draft.token, { remote: true })).status, 404);
+});
+
+test('очередь проверки, ручные контакты и черновик переживают повторный поиск', async (t) => {
+  const server = await serverFor(t);
+  const sourceCard = {
+    name: 'Мотор', externalId: '123456789', source: 'api', city: 'Казань',
+    category: 'Автосервис', rating: 4.8, reviews: 140, siteKnown: false,
+  };
+  server.store.upsert([
+    companyData({ ...sourceCard, externalId: '123456788', name: 'Мастер', rating: 5, reviews: 3 }),
+    companyData(sourceCard),
+  ]);
+  const queuePath = '/api/companies?tier=unknown&sort=reputation';
+  const initial = await (await server.json(queuePath)).json();
+  assert.deepEqual(initial.items.map(({ name }) => name), ['Мотор', 'Мастер']);
+  const path = '/api/companies/' + initial.items[0].id;
+  assert.equal((await server.json(path + '/check', 'PUT', {
+    websiteStatus: 'present', websites: 'https://t.me/verify_test',
+  })).status, 422);
+
+  const check = {
+    websiteStatus: 'absent', phones: '+7 (999) 000-00-01',
+    social: '@verify_test\nhttps://vk.com/verify_test', emails: 'shop@example.test', createDemo: true,
+  };
+  const saved = await (await server.json(path + '/check', 'PUT', check)).json();
+  assert.equal(saved.company.tier, 'no-site');
+  assert.equal(saved.company.hasDemo, true);
+  assert.equal(saved.company.social[0].url, 'https://t.me/verify_test');
+  assert.equal(saved.demo.phone, check.phones);
+  assert.equal(saved.demo.public, false);
+  assert.deepEqual((await (await server.json(queuePath)).json()).items.map(({ name }) => name), ['Мастер']);
+
+  server.store.upsert([companyData({ ...sourceCard, rating: 4.9, siteKnown: true, websites: ['https://unverified.example'] })]);
+  const afterSearch = await (await server.json(path)).json();
+  assert.equal(afterSearch.company.rating, 4.9);
+  assert.equal(afterSearch.company.tier, 'no-site');
+  assert.equal(afterSearch.company.phones[0], check.phones);
+  assert.deepEqual(afterSearch.company.websites, []);
+
+  const updated = await (await server.json(path + '/check', 'PUT', {
+    websiteStatus: 'present', websites: 'service.example', createDemo: true,
+  })).json();
+  assert.equal(updated.company.tier, 'tier2');
+  assert.deepEqual(updated.company.websites, ['https://service.example/']);
+  assert.deepEqual(updated.demo, saved.demo);
+
+  const noContacts = await (await server.json(path + '/check', 'PUT', { websiteStatus: 'absent' })).json();
+  assert.equal(noContacts.company.tier, 'tier3');
 });

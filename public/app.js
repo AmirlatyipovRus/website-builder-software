@@ -4,7 +4,7 @@ const f = new Intl.NumberFormat('ru');
 const rating = new Intl.NumberFormat('ru', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const icon = (name, size = 17) => `<img src="./icons/${name}.svg" width="${size}" height="${size}" alt="">`;
-const tierLabels = { 'no-site': 'Без сайта', tier1: 'Tier 1 · редизайн', tier2: 'Tier 2 · есть сайт', tier3: 'Tier 3 · нет контактов', unknown: 'Сайт уточняется' };
+const tierLabels = { 'no-site': 'Без сайта', tier1: 'Tier 1 · редизайн', tier2: 'Tier 2 · есть сайт', tier3: 'Tier 3 · нет контактов', unknown: 'На проверку' };
 const grid = $('#company-grid');
 const state = { settings: {}, dataset: '', tier: 'all', page: 1, q: '', sort: 'priority', scope: {}, generation: 0 };
 const providerForm = $('#provider-search');
@@ -65,6 +65,7 @@ function externalLink(url, label, css = '') {
 }
 
 function card(company) {
+  const needsCheck = company.tier === 'unknown';
   const address = [company.city, company.address].filter(Boolean).join(' · ');
   const knownRating = company.rating == null ? '—' : rating.format(company.rating);
   const reviews = company.reviews == null ? '' : `${f.format(company.reviews)} отз.`;
@@ -92,8 +93,8 @@ function card(company) {
     </div>
     <div class="channels">${channels.join('')}</div>
     <div class="card-actions">
-      <button class="button secondary" type="button" data-company="${company.id}" data-mode="demo">${icon(company.hasDemo ? 'file-text' : 'layout-template', 16)} ${company.hasDemo ? 'Демо и предложение' : 'Создать демо'}</button>
-      <button class="icon-button" type="button" data-company="${company.id}" aria-label="Подробнее о компании ${escape(company.name)}">${icon('ellipsis', 18)}</button>
+      <button class="button secondary" type="button" data-company="${company.id}" data-mode="${needsCheck ? 'check' : 'demo'}">${icon(needsCheck ? 'clipboard-check' : company.hasDemo ? 'file-text' : 'layout-template', 16)} ${needsCheck ? 'Проверить' : company.hasDemo ? 'Демо и предложение' : 'Создать демо'}</button>
+      ${needsCheck && !company.hasDemo ? '' : `<button class="icon-button" type="button" data-company="${company.id}" data-mode="${needsCheck ? 'demo' : 'check'}" aria-label="${needsCheck ? 'Открыть демо компании' : 'Проверить данные компании'} ${escape(company.name)}">${icon(needsCheck ? 'file-text' : 'square-pen', 18)}</button>`}
     </div>
   </article>`;
 }
@@ -130,13 +131,14 @@ async function loadCompanies(append = false) {
     $('#pagination').hidden = !result.more;
     $('#catalog-status').hidden = grid.children.length > 0;
     $('#catalog-status').textContent = result.realCount || result.sampleCount
-      ? 'По выбранным условиям карточек нет. Измени фильтры.'
+      ? state.tier === 'unknown' && !state.q
+        ? 'В этой выборке нет карточек на проверку.'
+        : 'По выбранным условиям карточек нет. Измени фильтры.'
       : 'Найди компании через 2ГИС или загрузи выгрузку.';
     for (const button of $$('[data-tier]')) {
       const key = button.dataset.tier;
       button.setAttribute('aria-pressed', String(key === state.tier));
       $('span', button).textContent = f.format(result.counts[key] ?? 0);
-      if (key === 'unknown') button.hidden = !result.counts.unknown && state.tier !== key;
     }
     const isSample = result.selected === 'sample';
     $('#dataset-label').hidden = !isSample;
@@ -159,6 +161,16 @@ function reload() {
   return loadCompanies();
 }
 
+function selectTier(tier) {
+  if (tier === 'unknown') {
+    state.sort = 'reputation';
+  } else if (state.tier === 'unknown' && state.sort === 'reputation') {
+    state.sort = 'priority';
+  }
+  $('#sort').value = state.sort;
+  state.tier = tier;
+}
+
 async function loadMore() {
   if (nextPageLoading || $('#pagination').hidden) return;
   nextPageLoading = true;
@@ -179,13 +191,13 @@ if ('IntersectionObserver' in window) {
 $('#tiers').addEventListener('click', (event) => {
   const button = event.target.closest('[data-tier]');
   if (!button || state.tier === button.dataset.tier) return;
-  state.tier = button.dataset.tier;
+  selectTier(button.dataset.tier);
   reload();
 });
 $('#switch-dataset').addEventListener('click', (event) => {
   state.dataset = event.currentTarget.dataset.target;
   state.scope = {};
-  state.tier = 'all';
+  selectTier('all');
   reload();
 });
 $('#sort').addEventListener('change', (event) => { state.sort = event.target.value; reload(); });
@@ -277,7 +289,7 @@ $('#import-form').addEventListener('submit', async (event) => {
   try {
     const imported = await api('/import?' + query, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
     state.dataset = 'real';
-    state.tier = 'all';
+    selectTier('all');
     state.scope = {};
     $('#import-dialog').close();
     await reload();
@@ -324,7 +336,7 @@ providerForm.addEventListener('submit', async (event) => {
       if (page === 1) {
         state.dataset = 'real';
         state.scope = { city, category };
-        state.tier = 'all';
+        selectTier(response.contactsAvailable ? 'all' : 'unknown');
       }
       status(result, `Обработано карточек: ${found}.`);
       await reload();
@@ -333,7 +345,7 @@ providerForm.addEventListener('submit', async (event) => {
     const summary = found ? `Добавлено: ${added}. Обновлено: ${updated}.` : 'По этому запросу 2ГИС ничего не нашёл.';
     status(result, [
       stopRequested ? 'Поиск остановлен.' : '', summary,
-      contactsAvailable ? '' : 'Ключ 2ГИС не вернул контакты для части карточек.',
+      contactsAvailable ? '' : 'Контакты можно уточнить в разделе «На проверку».',
       limited ? 'Достигнут предел страниц для этого ключа.' : '',
       scopeType === 'query' && found ? 'Поиск по тексту категории.' : '',
     ].filter(Boolean).join(' '));
@@ -383,7 +395,7 @@ function renderCompany(entry) {
   for (const site of company.websites) details.push(externalLink(site, new URL(site).hostname));
   for (const social of company.social) details.push(company.source === 'sample' ? `<span>${escape(social.label)}</span>` : externalLink(social.url, social.label));
   for (const email of company.emails) details.push(`<a href="mailto:${escape(email)}">${escape(email)}</a>`);
-  if (company.sourceUrl) details.push(externalLink(company.sourceUrl, 'Карточка 2ГИС'));
+  const websiteStatus = company.websiteStatus ?? (company.websites.length ? 'present' : company.siteKnown ? 'absent' : 'unknown');
   const fields = demo || demoData(company);
   const mayPublish = state.settings.publicBase && company.source !== 'sample';
   const verdict = company.websites.length ? `<label>Оценка сайта<select id="site-verdict">
@@ -409,8 +421,31 @@ function renderCompany(entry) {
       ${verdict}
       <p class="form-status" role="status" id="company-status" hidden></p>
     </div>
+    <details class="section-stack check-section" ${entry.showCheck ? 'open' : ''}>
+      <summary>Проверка сайта и контактов</summary>
+      <form id="company-check">
+        ${company.sourceUrl ? `<div>${externalLink(company.sourceUrl, 'Открыть карточку 2ГИС', 'button secondary')}</div>` : ''}
+        <label>Сайт компании<select name="websiteStatus">
+          <option value="unknown" ${websiteStatus === 'unknown' ? 'selected' : ''}>Ещё не проверил</option>
+          <option value="absent" ${websiteStatus === 'absent' ? 'selected' : ''}>Сайт не найден</option>
+          <option value="present" ${websiteStatus === 'present' ? 'selected' : ''}>Сайт найден</option>
+        </select></label>
+        <label data-websites ${websiteStatus === 'present' ? '' : 'hidden'}>Адрес сайта<textarea name="websites" rows="2" maxlength="4000" ${websiteStatus === 'present' ? 'required' : 'disabled'}>${escape(company.websites.join('\n'))}</textarea></label>
+        <div class="field-pair">
+          <label>Телефоны<textarea name="phones" rows="2" maxlength="4000" placeholder="По одному на строку">${escape(company.phones.join('\n'))}</textarea></label>
+          <label>Соцсети и мессенджеры<textarea name="social" rows="2" maxlength="4000" placeholder="Ссылки или @имя в Telegram">${escape(company.social.map(({ url }) => url).join('\n'))}</textarea></label>
+        </div>
+        <label>Эл. почта<textarea name="emails" rows="1" maxlength="4000" placeholder="По одному адресу на строку">${escape(company.emails.join('\n'))}</textarea></label>
+        <p class="hint">Оставь поля пустыми, если не нашёл контакты.</p>
+        <p class="form-status" role="status" id="check-status" hidden></p>
+        <div class="actions">
+          <button class="button ${demo ? 'primary' : 'secondary'}" type="submit" value="save">Сохранить проверку</button>
+          ${demo ? '' : '<button class="button primary" type="submit" value="demo">Сохранить и создать демо</button>'}
+        </div>
+      </form>
+    </details>
     ${offer}
-    <form class="section-stack" id="demo-form">
+    <form class="section-stack" id="demo-form" ${entry.showCheck && !demo ? 'hidden' : ''}>
       <h3>Данные для демо</h3>
       <label>Название<input name="name" required maxlength="180" value="${escape(fields.name)}"></label>
       <div class="field-pair"><label>Город<input name="city" maxlength="100" value="${escape(fields.city)}"></label><label>Телефон<input name="phone" type="tel" maxlength="50" value="${escape(fields.phone)}"></label></div>
@@ -440,6 +475,7 @@ grid.addEventListener('click', async (event) => {
     const entry = await api('/companies/' + id);
     if (operation !== companyRequest || !companyDialog.open) return;
     currentCompany = entry;
+    entry.showCheck = button.dataset.mode === 'check';
     if (!entry.demo && button.dataset.mode === 'demo') {
       const result = await api('/companies/' + id + '/demo', request('PUT', demoData(entry.company)));
       entry.demo = result.demo;
@@ -452,6 +488,14 @@ grid.addEventListener('click', async (event) => {
 });
 
 companyDialog.addEventListener('change', async (event) => {
+  if (event.target.name === 'websiteStatus' && event.target.form?.id === 'company-check') {
+    const form = event.target.form;
+    const present = event.target.value === 'present';
+    $('[data-websites]', form).hidden = !present;
+    form.elements.websites.required = present;
+    form.elements.websites.disabled = !present;
+    return;
+  }
   if (event.target.id !== 'site-verdict' || !currentCompany) return;
   const entry = currentCompany;
   const result = $('#company-status');
@@ -467,6 +511,40 @@ companyDialog.addEventListener('change', async (event) => {
 });
 
 companyDialog.addEventListener('submit', async (event) => {
+  if (event.target.id === 'company-check' && currentCompany) {
+    event.preventDefault();
+    const form = event.target;
+    if (form.dataset.saving) return;
+    form.dataset.saving = 'true';
+    const entry = currentCompany;
+    const button = event.submitter;
+    const createDemo = button.value === 'demo';
+    const data = Object.fromEntries(new FormData(form));
+    const result = $('#check-status', form);
+    buttonBusy(button, true, 'Сохраняем…');
+    status(result, '');
+    try {
+      const saved = await api('/companies/' + entry.company.id + '/check', request('PUT', { ...data, createDemo }));
+      Object.assign(entry, saved, { showCheck: !createDemo });
+      renderCompany(entry);
+      if (currentCompany === entry && companyDialog.open) {
+        if (createDemo) {
+          $('#offer-text').focus();
+          status($('#offer-status'), 'Проверка сохранена. Предпросмотр готов.');
+        } else {
+          $('#company-check button[type=submit]').focus();
+          status($('#check-status'), 'Проверка сохранена.');
+        }
+      }
+      reload();
+    } catch (error) {
+      status(result, error.message, true);
+    } finally {
+      delete form.dataset.saving;
+      buttonBusy(button, false);
+    }
+    return;
+  }
   if (event.target.id !== 'demo-form' || !currentCompany) return;
   event.preventDefault();
   const entry = currentCompany;
